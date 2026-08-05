@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shopping List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #faf6ec;
+    --paper-dark: #f1ead9;
+    --ink: #2b2a28;
+    --ink-soft: #6b655c;
+    --green: #3f6b52;
+    --green-dark: #2c4d3b;
+    --red: #b5473a;
+    --line: #d8cfba;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background: #e9e2cf;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(0,0,0,0.04) 1px, transparent 0);
+    background-size: 18px 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--ink);
+    display:flex;
+    justify-content:center;
+    padding: 40px 16px 80px;
+  }
+
+  .receipt{
+    width: 100%;
+    max-width: 440px;
+    background: var(--paper);
+    position: relative;
+    padding: 36px 28px 28px;
+    box-shadow: 0 20px 40px rgba(43,42,40,0.18), 0 2px 0 rgba(0,0,0,0.03);
+  }
+
+  .receipt::before,
+  .receipt::after{
+    content:"";
+    position:absolute;
+    left:0; right:0;
+    height:14px;
+    background:
+      linear-gradient(-45deg, var(--paper) 8px, transparent 0),
+      linear-gradient(45deg, var(--paper) 8px, transparent 0);
+    background-size: 16px 16px;
+    background-repeat: repeat-x;
+  }
+  .receipt::before{ top:-7px; }
+  .receipt::after{ bottom:-7px; transform: rotate(180deg); }
+
+  header{
+    text-align:center;
+    margin-bottom: 22px;
+  }
+
+  .eyebrow{
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 4px;
+  }
+
+  h1{
+    font-family: 'Caveat', cursive;
+    font-weight: 700;
+    font-size: 42px;
+    margin: 0;
+    color: var(--green-dark);
+    line-height: 1;
+  }
+
+  .date{
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin-top: 6px;
+  }
+
+  .add-row{
+    display:flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 1px dashed var(--line);
+    padding-bottom: 18px;
+  }
+
+  #item-input{
+    flex:1;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+    border-radius: 2px;
+  }
+  #qty-input{
+    width: 56px;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 6px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+    border-radius: 2px;
+    text-align: center;
+    -moz-appearance: textfield;
+  }
+  #qty-input::-webkit-outer-spin-button,
+  #qty-input::-webkit-inner-spin-button{
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  #item-input:focus, #qty-input:focus{
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(63,107,82,0.12);
+  }
+  #item-input::placeholder{ color: #b3ac9c; }
+
+  #add-btn{
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    padding: 0 16px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: background 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+  }
+  #add-btn:hover{ background: var(--green-dark); }
+  #add-btn:active{ transform: scale(0.96); }
+
+  ul#list{
+    list-style:none;
+    margin:0;
+    padding:0;
+  }
+
+  li{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px dotted var(--line);
+    animation: appear 0.25s ease;
+  }
+  li:last-child{ border-bottom: none; }
+
+  @keyframes appear{
+    from{ opacity:0; transform: translateY(-4px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+
+  .checkbox{
+    width: 20px;
+    height: 20px;
+    flex-shrink:0;
+    accent-color: var(--green);
+    cursor:pointer;
+  }
+
+  .item-text{
+    flex:1;
+    font-size: 15px;
+    word-break: break-word;
+    transition: color 0.15s ease;
+  }
+  li.done .item-text{
+    color: var(--ink-soft);
+    text-decoration: line-through;
+    text-decoration-color: var(--red);
+    text-decoration-thickness: 1.5px;
+  }
+
+  .qty-controls{
+    display:flex;
+    align-items:center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .qty-btn{
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height:1;
+    cursor:pointer;
+    border-radius: 3px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+  }
+  .qty-btn:hover{ border-color: var(--green); color: var(--green-dark); }
+  .qty-val{
+    min-width: 22px;
+    text-align:center;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  li.done .qty-val,
+  li.done .qty-btn{ color: #c7bfab; border-color: #e3dac2; }
+
+  .del-btn{
+    background:none;
+    border:none;
+    color: var(--ink-soft);
+    font-size: 16px;
+    cursor:pointer;
+    line-height:1;
+    padding: 4px 2px 4px 6px;
+    transition: color 0.15s ease;
+    flex-shrink:0;
+  }
+  .del-btn:hover{ color: var(--red); }
+
+  .empty{
+    text-align:center;
+    color: var(--ink-soft);
+    font-size: 13px;
+    padding: 30px 0 10px;
+  }
+
+  footer{
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  #clear-done{
+    background:none;
+    border:none;
+    color: var(--red);
+    font-family: inherit;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor:pointer;
+    padding:0;
+  }
+  #clear-done:disabled{
+    color: #cbc3b1;
+    text-decoration:none;
+    cursor:default;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    li{ animation:none; }
+  }
+
+  @media (max-width: 380px){
+    .add-row{ flex-wrap: wrap; }
+    #item-input{ flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="receipt">
+  <header>
+    <p class="eyebrow">Don't forget</p>
+    <h1>Shopping List</h1>
+    <p class="date" id="today"></p>
+  </header>
+
+  <div class="add-row">
+    <input id="item-input" type="text" placeholder="What do you need?" maxlength="60" autocomplete="off">
+    <input id="qty-input" type="number" value="1" min="1" max="999" aria-label="Quantity">
+    <button id="add-btn">Add</button>
+  </div>
+
+  <ul id="list"></ul>
+  <p class="empty" id="empty-msg">Your list is empty. Add the first thing you need to buy.</p>
+
+  <footer>
+    <span id="count">0 items left</span>
+    <button id="clear-done">Clear bought</button>
+  </footer>
+</div>
+
+<script>
+  const STORAGE_KEY = 'shopping-list-items';
+  const input = document.getElementById('item-input');
+  const qtyInput = document.getElementById('qty-input');
+  const addBtn = document.getElementById('add-btn');
+  const list = document.getElementById('list');
+  const emptyMsg = document.getElementById('empty-msg');
+  const countEl = document.getElementById('count');
+  const clearDoneBtn = document.getElementById('clear-done');
+  const todayEl = document.getElementById('today');
+
+  todayEl.textContent = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+
+  let items = load();
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return parsed.map(i => ({ qty: 1, ...i }));
+    }catch(e){ return []; }
+  }
+
+  function save(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+
+  function render(){
+    list.innerHTML = '';
+    if(items.length === 0){
+      emptyMsg.style.display = 'block';
+    }else{
+      emptyMsg.style.display = 'none';
+    }
+
+    items.forEach(item => {
+      const li = document.createElement('li');
+      if(item.done) li.classList.add('done');
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'checkbox';
+      checkbox.checked = item.done;
+      checkbox.setAttribute('aria-label', 'Mark ' + item.text + ' as bought');
+      checkbox.addEventListener('change', () => toggleDone(item.id));
+
+      const text = document.createElement('span');
+      text.className = 'item-text';
+      text.textContent = item.text;
+
+      const qtyControls = document.createElement('div');
+      qtyControls.className = 'qty-controls';
+
+      const minusBtn = document.createElement('button');
+      minusBtn.className = 'qty-btn';
+      minusBtn.textContent = '−';
+      minusBtn.setAttribute('aria-label', 'Decrease quantity of ' + item.text);
+      minusBtn.addEventListener('click', () => changeQty(item.id, -1));
+
+      const qtyVal = document.createElement('span');
+      qtyVal.className = 'qty-val';
+      qtyVal.textContent = '×' + item.qty;
+
+      const plusBtn = document.createElement('button');
+      plusBtn.className = 'qty-btn';
+      plusBtn.textContent = '+';
+      plusBtn.setAttribute('aria-label', 'Increase quantity of ' + item.text);
+      plusBtn.addEventListener('click', () => changeQty(item.id, 1));
+
+      qtyControls.appendChild(minusBtn);
+      qtyControls.appendChild(qtyVal);
+      qtyControls.appendChild(plusBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.textContent = '✕';
+      delBtn.setAttribute('aria-label', 'Delete ' + item.text);
+      delBtn.addEventListener('click', () => removeItem(item.id));
+
+      li.appendChild(checkbox);
+      li.appendChild(text);
+      li.appendChild(qtyControls);
+      li.appendChild(delBtn);
+      list.appendChild(li);
+    });
+
+    const remaining = items.filter(i => !i.done).length;
+    countEl.textContent = remaining + (remaining === 1 ? ' item left' : ' items left');
+    clearDoneBtn.disabled = !items.some(i => i.done);
+  }
+
+  function addItem(){
+    const val = input.value.trim();
+    if(!val) return;
+    let qty = parseInt(qtyInput.value, 10);
+    if(!Number.isFinite(qty) || qty < 1) qty = 1;
+    items.push({ id: Date.now() + Math.random(), text: val, qty: qty, done: false });
+    input.value = '';
+    qtyInput.value = 1;
+    save();
+    render();
+    input.focus();
+  }
+
+  function toggleDone(id){
+    const item = items.find(i => i.id === id);
+    if(item){ item.done = !item.done; save(); render(); }
+  }
+
+  function changeQty(id, delta){
+    const item = items.find(i => i.id === id);
+    if(item){
+      item.qty = Math.max(1, item.qty + delta);
+      save();
+      render();
+    }
+  }
+
+  function removeItem(id){
+    items = items.filter(i => i.id !== id);
+    save();
+    render();
+  }
+
+  clearDoneBtn.addEventListener('click', () => {
+    items = items.filter(i => !i.done);
+    save();
+    render();
+  });
+
+  addBtn.addEventListener('click', addItem);
+  input.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ addItem(); }
+  });
+  qtyInput.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ addItem(); }
+  });
+
+  render();
+</script>
+
+</body>
+</html>
