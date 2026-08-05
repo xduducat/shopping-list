@@ -86,6 +86,46 @@
     margin-top: 6px;
   }
 
+  .sync-row{
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    margin-bottom: 16px;
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  #sync-status{
+    display:flex;
+    align-items:center;
+    gap: 6px;
+  }
+  #sync-status::before{
+    content:"";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #c7bfab;
+    display:inline-block;
+  }
+  #sync-status.online::before{
+    background: var(--green);
+  }
+  #copy-link-btn{
+    background:none;
+    border: 1px solid var(--line);
+    color: var(--ink-soft);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor:pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  #copy-link-btn:hover{
+    border-color: var(--green);
+    color: var(--green-dark);
+  }
+
   .add-row{
     display:flex;
     gap: 8px;
@@ -287,6 +327,10 @@
     <p class="date" id="today"></p>
   </header>
 
+  <div class="sync-row">
+    <span id="sync-status">Local only</span>
+  </div>
+
   <div class="add-row">
     <input id="item-input" type="text" placeholder="What do you need?" maxlength="60" autocomplete="off">
     <input id="qty-input" type="number" value="1" min="1" max="999" aria-label="Quantity">
@@ -303,7 +347,16 @@
 </div>
 
 <script>
+  // ---- 1. Paste your Google Apps Script Web App URL here to enable multi-device sync ----
+  // Deploy your Apps Script as a Web App (Execute as: Me, Access: Anyone) and paste the
+  // "/exec" URL below. Leave the placeholder as-is to keep the list working in local-only mode.
+  const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbwACGxyGrlLW8vBV2jDMQYwpaBsenJEMI0zmAyvIhGqSSTMOFz3ByDqp9Iv4ETfURSsZQ/exec";
+
+  const SYNC_ENABLED = SHEET_API_URL && SHEET_API_URL !== "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+  const POLL_INTERVAL_MS = 5000;
+
   const STORAGE_KEY = 'shopping-list-items';
+
   const input = document.getElementById('item-input');
   const qtyInput = document.getElementById('qty-input');
   const addBtn = document.getElementById('add-btn');
@@ -312,12 +365,14 @@
   const countEl = document.getElementById('count');
   const clearDoneBtn = document.getElementById('clear-done');
   const todayEl = document.getElementById('today');
+  const syncStatusEl = document.getElementById('sync-status');
 
   todayEl.textContent = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
 
-  let items = load();
+  let items = loadLocal();
+  let isSyncing = false;
 
-  function load(){
+  function loadLocal(){
     try{
       const raw = localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -325,8 +380,56 @@
     }catch(e){ return []; }
   }
 
-  function save(){
+  function saveLocal(){
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+
+  // ---- 2. Google Sheet sync (only runs once you've filled in SHEET_API_URL above) ----
+  async function pullFromSheet(){
+    try{
+      const res = await fetch(SHEET_API_URL);
+      if(!res.ok) throw new Error('Bad response');
+      const remote = await res.json();
+      items = remote.map(i => ({ ...i, id: String(i.id) }));
+      saveLocal();
+      render();
+      syncStatusEl.textContent = 'Synced';
+      syncStatusEl.classList.add('online');
+    }catch(e){
+      console.error('Pull error:', e);
+      syncStatusEl.textContent = 'Local only (sync error)';
+      syncStatusEl.classList.remove('online');
+    }
+  }
+
+  async function pushToSheet(){
+    try{
+      await fetch(SHEET_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(items)
+      });
+      syncStatusEl.textContent = 'Synced';
+      syncStatusEl.classList.add('online');
+    }catch(e){
+      console.error('Push error:', e);
+      syncStatusEl.textContent = 'Local only (sync error)';
+      syncStatusEl.classList.remove('online');
+    }
+  }
+
+  if(SYNC_ENABLED){
+    syncStatusEl.textContent = 'Syncing…';
+    pullFromSheet();
+    setInterval(pullFromSheet, POLL_INTERVAL_MS);
+  }
+
+  function persist(){
+    saveLocal();
+    render();
+    if(SYNC_ENABLED){
+      pushToSheet();
+    }
   }
 
   function render(){
@@ -398,38 +501,34 @@
     if(!val) return;
     let qty = parseInt(qtyInput.value, 10);
     if(!Number.isFinite(qty) || qty < 1) qty = 1;
-    items.push({ id: Date.now() + Math.random(), text: val, qty: qty, done: false });
+    items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2,6), text: val, qty: qty, done: false });
     input.value = '';
     qtyInput.value = 1;
-    save();
-    render();
+    persist();
     input.focus();
   }
 
   function toggleDone(id){
     const item = items.find(i => i.id === id);
-    if(item){ item.done = !item.done; save(); render(); }
+    if(item){ item.done = !item.done; persist(); }
   }
 
   function changeQty(id, delta){
     const item = items.find(i => i.id === id);
     if(item){
       item.qty = Math.max(1, item.qty + delta);
-      save();
-      render();
+      persist();
     }
   }
 
   function removeItem(id){
     items = items.filter(i => i.id !== id);
-    save();
-    render();
+    persist();
   }
 
   clearDoneBtn.addEventListener('click', () => {
     items = items.filter(i => !i.done);
-    save();
-    render();
+    persist();
   });
 
   addBtn.addEventListener('click', addItem);
